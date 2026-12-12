@@ -1,0 +1,10 @@
+{
+  "defaultProvider": "example",
+  "defaultModel": "reasoning-model",
+  "defaultThinkingLevel": "high",
+  "packages": [
+    "git:github.com/edxeth/pi-subagents"
+  ],
+  "theme": "system",
+  "hideThinkingBlock": true
+}

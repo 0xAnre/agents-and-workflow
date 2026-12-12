@@ -1,0 +1,13 @@
+{
+  "defaultProvider": "provider-id",
+  "defaultModel": "provider/model",
+  "compaction": {
+    "enabled": true,
+    "keepRecentTokens": 20000,
+    "modelOverrides": {
+      "<provider>/<model-id>": {
+        "reserveTokens": 28000
+      }
+    }
+  }
+}

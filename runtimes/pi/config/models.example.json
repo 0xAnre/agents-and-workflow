@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "example": {
+      "baseUrl": "https://api.example.com/v1",
+      "api": "openai-completions",
+      "apiKey": "$PROVIDER_API_KEY",
+      "models": [
+        {
+          "id": "reasoning-model",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "low": "low",
+            "high": "high",
+            "max": "max"
+          }
+        },
+        {
+          "id": "fast-model"
+        }
+      ]
+    }
+  }
+}

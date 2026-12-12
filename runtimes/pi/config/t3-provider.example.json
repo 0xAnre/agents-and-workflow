@@ -1,0 +1,49 @@
+{
+  "providerInstances": {
+    "pi_myproject_orchestrator": {
+      "driver": "pi",
+      "displayName": "MyProject Orchestrator",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--append-system-prompt /absolute/path/to/myproject/.pi/orchestrator.md"
+      }
+    },
+    "pi_myproject_coder_1": {
+      "driver": "pi",
+      "displayName": "MyProject Coder 1",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--tools read,bash,edit,write --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/coder-1.md"
+      }
+    },
+    "pi_myproject_coder_2": {
+      "driver": "pi",
+      "displayName": "MyProject Coder 2",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--tools read,bash,edit,write --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/coder-2.md"
+      }
+    },
+    "pi_myproject_tester": {
+      "driver": "pi",
+      "displayName": "MyProject Tester",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/tester.md"
+      }
+    },
+    "pi_myproject_reviewer": {
+      "driver": "pi",
+      "displayName": "MyProject Reviewer",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/reviewer.md"
+      }
+    }
+  }
+}

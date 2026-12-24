@@ -47,20 +47,93 @@ Every Issue names exactly one risk tier. The tier selects **which project checks
 
 ## Default lifecycle
 
-1. **Request and scope.** The user requests a development change. The Orchestrator prepares a GitHub Issue for implementation tasks with context, scope, out-of-scope, acceptance criteria, a [risk tier](#risk-tiers-and-per-class-verification), the verification expectations that tier requires, the expected effort, and whether a browser preview is required. Research-only discussion need not create an implementation Issue. Before scoping a new task, the Orchestrator performs [post-merge housekeeping](#post-merge-housekeeping-before-each-new-task).
-2. **Assign.** The Orchestrator chooses an available Coder context and, when applicable, a clean worktree. A task starts from current `<base>`; dependencies on unmerged work are surfaced instead of silently stacking branches.
+1. **Request and scope.** The user requests a development change. The Orchestrator prepares a GitHub Issue for implementation tasks with context, scope, out-of-scope, acceptance criteria, a [risk tier](#risk-tiers-and-per-class-verification), the verification expectations that tier requires, the expected effort, whether a browser preview is required, and its [Task Queue Record](#task-queue-and-scheduling). An Issue and its record may be created administratively before GO; no implementation or dispatch occurs before explicit user GO. Research-only discussion need not create an implementation Issue. Before scoping a new task, the Orchestrator performs [post-merge housekeeping](#post-merge-housekeeping-before-each-new-task).
+2. **Schedule and assign.** The Orchestrator reconstructs and dispatches eligible GO-approved tasks from the queue per [Task queue and scheduling](#task-queue-and-scheduling), choosing clean, non-conflicting Coder slots. A task starts from current `<base>`; dependencies on unmerged work are surfaced instead of silently stacking branches.
 3. **Implement.** The Coder follows the Issue, reads the relevant project docs, writes/updates the unit tests the change needs, runs the basic implementation checks, and commits to **its assigned task branch**. The Coder opens **one active PR for the task** targeting `<base>`. The PR description must include `Closes #<issue-number>` for the task Issue. For browser-visible work, the Coder also produces and verifies the preview evidence defined below.
-4. **Test and review (independent, in parallel).** After implementation, the Orchestrator dispatches **two separate roles against the same head**. When the runtime supports asynchronous launches, it starts both without waiting and does not poll; a completion wakes it. Otherwise it launches both in one round and waits for both.
+4. **Test and review (independent, in parallel).** After implementation, the Orchestrator records `In Review` and dispatches **two separate roles against the same head**. When the runtime supports asynchronous launches, it starts each without waiting and does not poll; a completion wakes it. Otherwise it launches the available roles in one round and waits for them. Tester launches respect [shared verification capacity](#shared-verification-capacity): a busy checkout delays only the pending Tester launch, not the independent Reviewer launch or the requirement for both verdicts.
 
    - A **Tester** context, in its own verification checkout, fetches the task branch, pins the exact head SHA and reproduces the Issue's acceptance criteria with the checks its [risk tier](#risk-tiers-and-per-class-verification) requires, reporting the fields in [Handoffs](#handoffs).
    - A **Reviewer** context independently reads the Issue, the PR diff, call sites, tests and claimed verification, and judges correctness, architecture, maintainability, security and risk. It verifies preview evidence for browser-visible work at the reviewed head.
 
    Both may run at the same time on the same head; [Gates](#gates) defines their independence. Findings must be actionable.
-5. **Fix, retest and re-review.** The Coder addresses accepted findings from either role on the **same branch and PR**, within the single fix round defined by [effort budgets and stopping conditions](#effort-budgets-and-stopping-conditions). An unresolved technical disagreement is a blocker for the user, not a reason to open a replacement PR or loop forever.
-6. **Ready for user decision.** The Orchestrator reports preview evidence when required, summarizes acceptance criteria, tests actually run, unverified areas, the **Tester verdict**, the **Reviewer verdict** and remaining risks, and states exactly one conclusion — **MERGE-READY** or **NOT MERGE-READY** — as defined in [Gates](#gates). Reporting format: [Reporting](#reporting).
-7. **Close or cancel.** After an externally verified user merge, the Orchestrator may clean up the assigned worktree and task branch as permitted and retire that task's hosted preview artifacts and route, under [post-merge preview cleanup](#post-merge-preview-cleanup-mandatory). Cancellation stops all further dispatch and pushes for that task and keeps its preview until the user explicitly asks for its cleanup — a cancelled task is terminal but is not a cleanup approval. Reopen or restart only on explicit user instruction.
+5. **Fix, retest and re-review.** The Orchestrator records `In Progress` while the Coder addresses accepted findings from either role on the **same branch and PR**, within the single fix round defined by [effort budgets and stopping conditions](#effort-budgets-and-stopping-conditions). A new push returns the task to `In Review` for both verdicts. An unresolved technical disagreement is a blocker for the user, not a reason to open a replacement PR or loop forever.
+6. **Ready for user decision.** The Orchestrator records `Merge Ready` only when both verdicts and all required checks pass for the same current head, reports preview evidence when required, summarizes acceptance criteria, tests actually run, unverified areas, the **Tester verdict**, the **Reviewer verdict** and remaining risks, and states exactly one conclusion — **MERGE-READY** or **NOT MERGE-READY** — as defined in [Gates](#gates). Reporting format: [Reporting](#reporting).
+7. **Close or cancel.** After an externally verified user merge, the Orchestrator records `Completed` and may clean up the assigned worktree and task branch as permitted and retire that task's hosted preview artifacts and route, under [post-merge preview cleanup](#post-merge-preview-cleanup-mandatory); the slot becomes reusable only after [post-merge housekeeping](#post-merge-housekeeping-before-each-new-task) confirms it clean and current. Cancellation records `Cancelled` and stops all further dispatch and pushes for that task and keeps its preview until the user explicitly asks for its cleanup — a cancelled task is terminal but is not a cleanup approval. Reopen or restart only on explicit user instruction.
 
 **One Issue / one PR** is the default for a concrete implementation task; splitting a major task requires the split decision the user records on the Issue ([scope control](#scope-control)). Every implementation PR must contain `Closes #<issue-number>` for its task Issue so that merging closes it; use `Refs #<issue-number>` only for tracking/reference Issues that must stay open. Never close a tracking or migration Issue with `Closes #...` in an intermediate PR.
+
+## Task queue and scheduling
+
+GitHub Issues and PRs are the only durable queue state. No local queue, database, service, timer or polling loop is used. Each implementation Issue carries a **Task Queue Record**; its linked PR, commits, head SHAs, reviews and checks remain authoritative for implementation and verdict evidence. Only the Orchestrator updates the record; other roles report through their existing PR/Issue handoffs. Only one Orchestrator session per project may mutate queue records or dispatch; another session reconstructs read-only and reports unless the user explicitly hands over control.
+
+### Task Queue Record
+
+Every implementation Issue contains this block in its body:
+
+```markdown
+## Task Queue Record
+- Task ID: #<issue-number>
+- Approval: Pending | GO by <user> (<date or evidence link>)
+- Priority: high | normal | low
+- Dependencies: none | #<issue>, ...
+- Expected files: <repo-relative paths or directory prefixes>
+- Assigned slot: none | <runtime-adapter slot id>
+- Status: Pending | Queued | Blocked | In Progress | In Review | Merge Ready | Completed | Cancelled
+- Blocker: none | <short reason>
+```
+
+An Issue and record may be created administratively before explicit GO; that is not approval or execution. `Approval` becomes `GO` only from an explicit user instruction, recorded with its evidence. No branch, commit, PR, implementation or dispatch occurs while approval is `Pending`. Priority defaults to `normal`; the user may change priority or dependencies, and the Orchestrator records the change. `Expected files` lists repo-relative file paths or directory prefixes ending in `/` (no globs). The runtime adapter supplies the slot identifier; no runtime path is hard-coded here.
+
+### Status model
+
+| Status | Meaning |
+| --- | --- |
+| Pending | Issue recorded; explicit GO not yet recorded. Never dispatched. |
+| Queued | GO recorded, dependencies merged, scope valid, waiting for a free non-conflicting Coder slot. Eligible for dispatch. |
+| Blocked | GO recorded but dispatch is prevented by an unmet dependency, file overlap, missing or ambiguous queue field or recorded blocker. Re-evaluated on reconciliation and auto-promoted when clear unless user action is required. |
+| In Progress | Assigned to a slot; Coder implementing, including the single fix round. |
+| In Review | PR exists; Tester and/or Reviewer verification is pending or underway for the current head. |
+| Merge Ready | Both independent verdicts and all required checks pass for the same current head; awaiting only user merge. |
+| Completed | User merge verified in `origin/<base>`. Assigned slot stays recorded until post-merge housekeeping confirms it is clean and reusable. |
+| Cancelled | Explicit user cancellation recorded; terminal. Existing cancellation rules apply; never auto-dispatched or automatically reopened. |
+
+A push invalidates verdicts per [Gates](#gates) and returns the task to `In Review`. Missing, stale or wrong-head evidence never sets `Merge Ready`. The user alone merges; the queue never merges or enables auto-merge.
+
+### Reconstruction and recovery
+
+At the start of each Orchestrator session, reconstruct the queue from GitHub Issues, linked PRs, review and check state, and the runtime adapter's slot, worktree, branch and verification-checkout inventory. Do not rely on prior conversation state. Run [post-merge housekeeping](#post-merge-housekeeping-before-each-new-task) before dispatching. Reconcile every non-terminal record against actual evidence:
+
+- a verified merged PR with its merge commit in `origin/<base>` means `Completed` (slot release still waits for housekeeping); a closed unmerged PR is not complete and is recorded `Blocked` unless `Cancelled`;
+- an open PR means `In Review` or `Merge Ready` according to the current head's verdicts; never create a replacement branch or PR or launch another Coder for it;
+- an existing task branch or worktree is preserved; after confirming no prior child is still running, resume the same task, branch and slot when ownership is clear. Never reset, clean, recreate or duplicate it; if ownership or liveness is unclear, record `Blocked` and report;
+- a task interrupted before any branch, PR or worktree change may return to `Queued` only when evidence confirms no live child and no work exists; otherwise record `Blocked`;
+- existing verdicts for `(PR, head SHA, role)` are kept and missing verdicts are scheduled, never duplicated; an interrupted Tester verification is retried in the same verification checkout on the same head once capacity is free.
+
+If the record and evidence disagree, record `Blocked`, report the discrepancy and dispatch nothing for that task. `Completed` and `Cancelled` are terminal. Restart a `Cancelled` task only on explicit user instruction.
+
+### Scheduling and automatic dispatch
+
+The Orchestrator reconciles and dispatches on events only: session start, explicit user input (GO, priority, dependency, merge or cancellation), and role completion wake-ups. It never polls, waits in a loop or adds a timer, daemon or webhook.
+
+Eligible tasks are `Queued`, or `Blocked` whose condition has cleared, with recorded GO, dependencies verified merged into `origin/<base>`, valid expected files, no conflicting task branch or PR, and a free non-conflicting slot. Order by priority (`high`, `normal`, `low`) then oldest Issue number. In each dispatch pass, fill every free compatible Coder slot using the runtime adapter's launch semantics; do not stop after the first launch.
+
+Before launching, re-read the Issue, PR and slot state and confirm no active claim, branch or PR and no expected-file overlap with an active task or another candidate selected in the same pass. Record `In Progress` and the assigned slot before launching one Coder for that Issue and slot. If launch fails or the record cannot be persisted, record `Blocked` with evidence and report; never silently retry, reassign or switch model. A launch failure requires a user decision before retry or reassignment. No task may have two active dispatches, branches or PRs.
+
+File conflicts use exact and ancestor-prefix matching on `Expected files`: equal paths, or one path/directory prefix contains the other. Compare against all `In Progress`, `In Review` and `Merge Ready` tasks and same-pass candidates. Missing or ambiguous scope, or overlap, leaves the task `Blocked` with the reason; scope changes require user approval under [Scope control](#scope-control).
+
+### Shared verification capacity
+
+Coder slots and verification checkouts are separate resources. The runtime adapter's inventory defines the available verification checkouts; by default one shared Tester verification checkout exists. Never launch more concurrent Tester verifications than available checkouts, and never run two Tester verifications in one checkout. A PR awaiting Tester capacity stays `In Review`; schedule pending Tester work by task priority then oldest Issue number when capacity frees on a completion wake-up. Reviewer verification remains independent and may run in parallel on the same head; preserve the `(PR, head SHA, role)` de-duplication and both-verdicts [Gates](#gates). Coder dispatch is limited by Coder slots and file conflicts, while verification launches are limited by verification checkout capacity.
+
+### Queue and slot summary
+
+After session reconstruction and each dispatch or completion reconciliation batch, report one compact summary using the [Reporting](#reporting) rules: counts by status, each slot's task and status or `free`/blocked reason, and pending verification or next blocked/queued items. Link Issues and PRs rather than restating detail. Example:
+
+```text
+Queue: Pending 1 · Queued 2 · Blocked 1 · In Progress 2 · In Review 1 · Merge Ready 1 · Completed 3 · Cancelled 1
+Slots: slot-1 #12 In Progress · slot-2 #14 In Review · slot-3 free · slot-4 blocked (dirty)
+Next: #15 blocked by #12 · #16 waiting for verification checkout
+```
 
 ## Handoffs
 
@@ -125,15 +198,15 @@ Any missing or failed check is a blocker: keep the preview, keep serving it, and
 
 - Prefer distinct task branches and Git worktrees for parallel implementers, and avoid assigning overlapping files/tasks without coordination.
 - The runtime adapter defines how many Coder slots exist and where they live; this workflow assumes no fixed slot count and hard-codes no runtime path.
-- A slot has one active task/PR at a time and keeps that PR until the user merges it. No slot is released automatically; a PR in review, waiting or under a change request never frees its slot, and a user hold does not release it either.
-- Before assigning a slot, verify that its worktree is clean, its branch carries no unmerged work that is not the new task, ownership is clear, and the launcher, role loading and credentials work. A worktree existing is not proof of a usable agent; a dirty, unmerged or unclear slot is a blocker ([pre-authorized actions](#pre-authorized-actions)), not a cleanup target.
+- A slot has one active task/PR at a time and keeps that PR until the user merges it. Slot ownership is recorded in the Task Queue Record, and a slot is reusable only after verified user merge and [post-merge housekeeping](#post-merge-housekeeping-before-each-new-task). A PR in review, waiting or under a change request never frees its slot, and a user hold does not release it either.
+- Before assigning a slot, follow [Task queue and scheduling](#task-queue-and-scheduling) and verify that its worktree is clean, its branch carries no unmerged work that is not the new task, ownership is clear, and the launcher, role loading and credentials work. A worktree existing is not proof of a usable agent; a dirty, unmerged or unclear slot is a blocker ([pre-authorized actions](#pre-authorized-actions)), not a cleanup target.
 - Never modify another agent's worktree or a branch owned by another task. The Tester verifies in its own checkout; a verdict read from a Coder's working tree is not evidence of the pushed head.
-- The Tester and the Reviewer may work on the same PR head simultaneously: they are independent roles with separate checkouts and separate inputs. Neither approves on the other's behalf, and neither frees or occupies a Coder slot.
+- The Tester and the Reviewer may work on the same PR head simultaneously: they are independent roles with separate checkouts and separate inputs. Tester launches share the verification checkout capacity in [Task queue and scheduling](#shared-verification-capacity): never run two Tester verifications in one shared checkout. Neither approves on the other's behalf, and neither frees or occupies a Coder slot.
 - Task branches always target `<base>` unless the user explicitly approves a different approach.
 
 ## Post-merge housekeeping (before each new task)
 
-Before starting a new task, the Orchestrator performs post-merge housekeeping so implementation begins from a clean, current base. The concrete commands and locations belong to the runtime adapter.
+Before starting a new task or dispatching from the queue, the Orchestrator performs post-merge housekeeping so implementation begins from a clean, current base. The concrete commands and locations belong to the runtime adapter. After verified merge, queue records move to `Completed`, but a slot becomes reusable only once this housekeeping confirms it clean and current; report any blocked slot instead of dispatching into it.
 
 **Before any cleanup step:** if a working tree is dirty, a branch is unmerged, or ownership/status is unclear, report the conflict instead of resolving it. Never discard uncommitted or unmerged work.
 
@@ -147,8 +220,8 @@ Remote head-branch deletion is controlled by GitHub's `delete_branch_on_merge` r
 
 ## Cancellation and blockers
 
-- **Cancellation is terminal.** On a user cancel, stop dispatch, pushes and new PR activity for that task, record the state on the Issue/PR, and leave the branch, PR and any preview in place. Cancellation does not release the slot, does not delete the branch, and is not cleanup approval.
-- **Blockers are escalated, not absorbed.** A dependency on unmerged work, an unavailable pinned model or provider, a dirty or unowned worktree, a failing required check that is not caused by the task, or a technical disagreement after the single fix round is a blocker: report it with the failing evidence and ask the user to decide.
+- **Cancellation is terminal.** On a user cancel, record `Status: Cancelled` in the Task Queue Record and the state on the Issue/PR, then stop dispatch, pushes and new PR activity for that task, and leave the branch, PR and any preview in place. Cancellation does not release the slot, does not delete the branch, and is not cleanup approval.
+- **Blockers are escalated, not absorbed.** A dependency on unmerged work, an unavailable pinned model or provider, a dirty or unowned worktree, a failing required check that is not caused by the task, or a technical disagreement after the single fix round is a blocker: record `Blocked` with the reason and report the failing evidence; ask the user to decide when the blocker requires a user choice.
 - **Never route around a blocker** by switching provider or model silently, opening a replacement PR, skipping required review, or temporarily weakening a check.
 - Reopen or restart a cancelled task only on explicit user instruction, and say what state it is being restarted from.
 
@@ -172,14 +245,14 @@ The Issue records the expected role launches and the number of fix rounds it all
 ## Scope control
 
 - **No silent scope growth.** Never expand implementation scope without explicit user approval; propose the addition on the Issue and wait for the decision.
-- **Report the diff honestly.** The PR body states the files actually changed against the expected file list in the Issue, and the reviewable line count excluding generated, vendored or lock output.
+- **Declare and report file scope.** Before a task can be `Queued`, the Issue records `Expected files` as repo-relative file paths or directory prefixes (no globs) for [queue conflict detection](#task-queue-and-scheduling). The PR body states the files actually changed against that list, and the reviewable line count excluding generated, vendored or lock output.
 - **Split before growing.** A change that touches more than 10 unique reviewable files or more than 400 net reviewable lines needs a split decision the user records on the Issue before implementation continues: disjoint file ownership, separate branches and separate PRs, no stacking. Count unique files only, excluding generated, vendored or lock output and byte-identical mirrors of an already-counted file, and state the count in the PR body. An Issue whose own expected file list already exceeds the threshold carries that recorded decision.
 
 ## Batching and parallelism
 
 - **Batch independent operations.** Make independent tool calls in one turn and never repeat a command whose result is already in context.
 - **One read per file per session.** Read a file once; re-read only the changed region after editing it.
-- **Independent changes run in parallel.** Changes with non-overlapping file ownership run in parallel across the available Coder slots. Dependent changes — one needs the other's merged or published result — run sequentially and start only after the dependency lands.
+- **Independent changes run in parallel.** Changes with non-overlapping file ownership run in parallel across the available Coder slots under [Task queue and scheduling](#task-queue-and-scheduling). Dependent changes — one needs the other's merged or published result — run sequentially and start only after the dependency lands.
 
 ## Reporting
 
@@ -189,7 +262,7 @@ The Issue records the expected role launches and the number of fix rounds it all
 
 ### Pre-authorized actions
 
-Within the assignment an agent acts without asking: read and inspect what the task needs; run the checks its tier requires. If it owns the implementation, it may edit the files its Issue owns, commit and push on its own task branch, and open and update the task PR. If it owns dispatch, it may launch the verification roles the Issue requires — always both the Tester and the Reviewer, as [Gates](#gates) requires. A read-only Tester or Reviewer never edits, commits or pushes. Nothing else is pre-authorized. These always require the user: merging or enabling auto-merge; any destructive or irreversible operation, including deleting data or branches it does not own; production or live-service access; handling credentials or secrets; and changing scope, base branch, risk tier or acceptance criteria. Anything outside this list is a blocker to report with evidence, not permission to continue.
+Within the assignment an agent acts without asking: read and inspect what the task needs; run the checks its tier requires. If it owns the implementation, it may edit the files its Issue owns, commit and push on its own task branch, and open and update the task PR. If it owns the queue, the Orchestrator may create and maintain Issue queue records administratively, and for a GO-approved eligible task may claim a free non-conflicting slot and launch one Coder, then launch the verification roles the Issue requires — always both the Tester and the Reviewer, as [Gates](#gates) requires, respecting [shared verification capacity](#shared-verification-capacity). A read-only Tester or Reviewer never edits, commits or pushes. Nothing else is pre-authorized. These always require the user: merging or enabling auto-merge; any destructive or irreversible operation, including deleting data or branches it does not own; production or live-service access; handling credentials or secrets; and changing scope, base branch, risk tier, acceptance criteria, priority, dependencies or approval. Anything outside this list is a blocker to report with evidence, not permission to continue.
 
 Before any potentially destructive action, verify branch/PR ownership and live task status; a closed or cancelled task is terminal until explicitly restarted.
 

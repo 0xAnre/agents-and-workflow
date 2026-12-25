@@ -44,6 +44,15 @@
         "binaryPath": "/Users/you/.local/bin/pi",
         "launchArgs": "--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/reviewer.md"
       }
+    },
+    "pi_myproject_reviewer_2": {
+      "driver": "pi",
+      "displayName": "MyProject Reviewer 2",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/pi",
+        "launchArgs": "--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt /absolute/path/to/myproject/.pi/agents/reviewer-2.md"
+      }
     }
   }
 }

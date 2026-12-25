@@ -1,5 +1,5 @@
 ---
-name: reviewer
+name: {{REVIEWER_AGENT_NAME}}
 description: Independently reviews one {{PROJECT_NAME}} PR diff against its Issue, without changing code.
 cwd: {{PROJECT_ROOT}}
 {{MODEL_BLOCK}}

@@ -76,6 +76,9 @@ Then make sure your Verification section names real commands. The full skeleton,
 --tester-thinking LEVEL    Override the Tester thinking level
 --reviewer-model REF       Override the Reviewer pin ("inherit" = no pin)
 --reviewer-thinking LEVEL  Override the Reviewer thinking level
+--reviewer2-model REF      Optional Reviewer 2 pin ("inherit" = enabled, no pin)
+--reviewer2-thinking LEVEL Optional Reviewer 2 thinking level
+--no-reviewer2             Disable and remove the optional Reviewer 2 route
 --principal-model REF      Principal Engineer pin ("inherit" = no pin)
 --principal-thinking LEVEL Principal Engineer thinking level
 --reviewer-env FILE        Env file the Reviewer sources before gh writes
@@ -110,6 +113,7 @@ Explicit flags still win over recorded values, so re-installing with one changed
 | `.agents/WORKFLOW.md`, `.agents/roles/*.md` | yes | re-install with `--force` (overwrites local edits) |
 | `.agents/runtimes/pi.md` | no — machine-specific | every install |
 | `.pi/agents/*.md`, `.pi/orchestrator.md` | no | every install |
+| `.pi/agents/reviewer-2.md` | no | every install when Reviewer 2 is configured; removed when disabled |
 | `<parent>/<project>-slots/tester` | no (outside the repo) | every install; created detached |
 | `.pi/agents-and-workflow.conf` | no | every install |
 
@@ -145,6 +149,7 @@ It checks, and fails loudly on each missing piece:
 - the Tester definition is bound to its own verification checkout, which is a registered worktree
 - the Tester checkout is never a Coder slot, so verification cannot move another agent's tree
 - the Reviewer and Principal Engineer definitions are bound to the canonical checkout
+- when Reviewer 2 is configured, its definition is present, bound to the canonical checkout, and read-only; when it is not configured, no stale `reviewer-2` definition remains
 - the Tester and Reviewer definitions are read-only (`tools: read,bash`)
 - the generated files contain no credential-shaped strings
 - the installation references nothing from this template repository
@@ -257,6 +262,15 @@ Read-only review needs no write credentials. Posting a review does:
 
 - **Default:** the Reviewer uses the ambient `gh` credentials, and its definition tells it to state the identity it will post as. Simple, and enough when one person owns the repository.
 - **Separation:** `--reviewer-env ~/.config/myproject/reviewer.env` makes the definition source that file before any `gh` write. Keep the file outside the repository; the installer only records its absolute path in git-excluded state.
+- Both Reviewer 1 and optional Reviewer 2 use this identity configuration.
+
+## Optional second Reviewer
+
+Reviewer 2 is optional and disabled by default. Configure it by passing `--reviewer2-model REF` (or `--reviewer2-thinking LEVEL` when inheriting the model); the installer generates `.pi/agents/reviewer-2.md` from the same Reviewer template and contract as Reviewer 1, so both routes receive the same tools, mandatory documents and approved review guidance. Pass `--reviewer2-model inherit` to enable it without a model pin.
+
+The Orchestrator selects one Reviewer route per PR/head during task planning and records the route and a brief justification in the Issue's Task Queue Record. Reviewer 1 handles routine and localized changes; optional Reviewer 2 handles critical architecture, shared engines or contracts, security/privacy, and cross-module changes. Only one Reviewer verdict is required: never launch both routes or require two verdicts. If Reviewer 2 quota is exhausted before a verdict, explicitly route the same PR/head to Reviewer 1 and record the reason; never silently fall back.
+
+In `t3` mode, add the optional `<prefix>_reviewer_2` provider instance using `.pi/agents/reviewer-2.md`. Give Reviewer 1 and Reviewer 2 instances explicit `--provider`/`--model`/`--thinking` pins distinct from each other when route selection is used; otherwise both inherit the same default and route selection is ineffective.
 
 ## Changing the configuration
 
@@ -266,7 +280,8 @@ Re-run the installer with the new flags; everything else comes from the recorded
 | --- | --- |
 | `--coders 7` (up from 5) | creates `slot-6`, `slot-7` from current base; leaves existing slots untouched |
 | `--coders 3` (down from 5) | **does not delete** `slot-4`/`slot-5` or their branches; they are shadowed so this project cannot launch them. Remove them by hand once you have confirmed they hold no unmerged work |
-| `--model …`, `--tester-model …` | rewrites the pins in every generated definition; running children keep the old model |
+| `--model …`, `--tester-model …`, `--reviewer-model …`, `--reviewer2-model …` | rewrites the pins in every generated definition; running children keep the old model |
+| `--no-reviewer2` | disables Reviewer 2 and removes its generated definition |
 | `--worktree-root …` | new slots go to the new root; existing slots at the old path are not moved |
 | `--force` | replaces the portable documents with the current template versions, discarding local edits |
 

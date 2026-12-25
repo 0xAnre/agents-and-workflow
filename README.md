@@ -1,6 +1,6 @@
 # agents-and-workflow
 
-A lightweight, portable workflow for running a team of AI coding agents on a real repository: one Orchestrator, N Coders working in isolated Git worktrees, one independent Tester, one independent Reviewer, and an on-demand Principal Engineer. GitHub Issues are the task record and the user is the only merger.
+A lightweight, portable workflow for running a team of AI coding agents on a real repository: one Orchestrator, N Coders working in isolated Git worktrees, one independent Tester, one independent Reviewer (with an optional alternate Reviewer route), and an on-demand Principal Engineer. GitHub Issues are the task record and the user is the only merger.
 
 The workflow documents in `templates/` are runtime-independent. A Pi adapter is included; T3 Code is supported as an optional asynchronous delegation mode. One installer command sets a project up and verifies it.
 
@@ -107,7 +107,7 @@ These documents are portable and versioned. Everything machine-specific — agen
 | 1. Scope | Orchestrator | Issue with context, scope, out-of-scope, acceptance criteria, verification expectations, preview requirement; post-merge housekeeping done first |
 | 2. Assign | Orchestrator | A slot that is clean, unmerged-work-free and has no open PR; task starts from current `origin/main` |
 | 3. Implement | Coder | Own worktree, own task branch, one PR against `main`, `Closes #<issue>` in the body, evidence reported |
-| 4. Test and review | Tester + Reviewer, independently and in parallel | Both work on the **same head**: the Tester reproduces the checks the Issue's risk tier requires at the exact SHA; the Reviewer judges the diff. Neither replaces the other |
+| 4. Test and review | Tester + selected Reviewer route, independently and in parallel | Both work on the **same head**: the Tester reproduces the checks the Issue's risk tier requires at the exact SHA; the selected Reviewer route judges the diff. Neither replaces the other |
 | 5. Fix | Coder | Same branch, same PR, in the single consolidated fix round; no replacement PR. Every push invalidates both verdicts and both re-verify the new head |
 | 6. Decide | Orchestrator → user | Exactly one conclusion with evidence: **MERGE-READY** (both verdicts approve the same current head, all required checks pass) or **NOT MERGE-READY** |
 | 7. Close | user, then Orchestrator | Only a verified user merge releases a slot and retires its preview artifacts |
@@ -121,6 +121,7 @@ These documents are portable and versioned. Everything machine-specific — agen
 - **Stop conditions are reported, not cleaned.** Dirty worktrees, unmerged branches, unclear ownership, stale preview evidence, unavailable pinned models: report and stop.
 - **Missing evidence means NOT MERGE-READY.** No check, test verdict, review or preview may be inferred, borrowed from another head or skipped to unblock a merge.
 - **Two independent verdicts.** Functional verification (Tester) and code review (Reviewer) must both approve the same current head; the Tester never edits code, commits, pushes or merges.
+- **One Reviewer verdict.** Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) are alternate routes of the single Reviewer role. The Orchestrator selects one per PR/head during task planning and records a brief justification; never launch both or require two Reviewer verdicts. If Reviewer 2 quota is exhausted, explicitly route the same PR/head to Reviewer 1 and record why.
 - **No credentials in the repository.** The installer writes none and copies none.
 
 ## Runtime support
@@ -165,6 +166,7 @@ These are mechanisms, not measured speedups: the effect depends on your provider
 | Reasoning level | `--thinking LEVEL` | model default |
 | Tester override | `--tester-model`, `--tester-thinking` | same as Coders |
 | Reviewer override | `--reviewer-model`, `--reviewer-thinking` | same as Coders |
+| Reviewer 2 override (optional) | `--reviewer2-model`, `--reviewer2-thinking`, `--no-reviewer2` | disabled — Reviewer 1 only |
 | Principal Engineer override | `--principal-model`, `--principal-thinking` | same as Coders |
 | Reviewer GitHub identity | `--reviewer-env FILE` | ambient `gh` credentials |
 | Commit identity per slot | `--coder-git-identity "Name <email>"` | inherit the user's Git config |

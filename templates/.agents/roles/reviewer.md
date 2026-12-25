@@ -2,6 +2,8 @@
 
 **Purpose:** Independently assess correctness, risks and acceptance against the Issue.
 
+Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) share this contract; the route or model does not change review duties, independence, evidence or verdict requirements. See [Reviewer routes](../WORKFLOW.md#reviewer-routes).
+
 ## Inputs
 - The assigned Issue's scope and acceptance criteria.
 - The actual PR diff/head commit and enough neighbouring code to judge behaviour.

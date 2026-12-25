@@ -121,7 +121,7 @@ These documents are portable and versioned. Everything machine-specific — agen
 - **Stop conditions are reported, not cleaned.** Dirty worktrees, unmerged branches, unclear ownership, stale preview evidence, unavailable pinned models: report and stop.
 - **Missing evidence means NOT MERGE-READY.** No check, test verdict, review or preview may be inferred, borrowed from another head or skipped to unblock a merge.
 - **Two independent verdicts.** Functional verification (Tester) and code review (Reviewer) must both approve the same current head; the Tester never edits code, commits, pushes or merges.
-- **One Reviewer verdict.** Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) are alternate routes of the single Reviewer role. The Orchestrator selects one per PR/head during task planning and records a brief justification; never launch both or require two Reviewer verdicts. If Reviewer 2 quota is exhausted, explicitly route the same PR/head to Reviewer 1 and record why.
+- **One Reviewer verdict.** Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) are alternate routes of the single Reviewer role. The Orchestrator selects one per PR/head during task planning and records a brief justification; never launch both or require two Reviewer verdicts. Fallback from Reviewer 2 to Reviewer 1 is allowed only on confirmed quota exhaustion, after the original Reviewer 2 session has ended without a verdict, with the quota reason and route change recorded; other failures preserve existing error handling.
 - **No credentials in the repository.** The installer writes none and copies none.
 
 ## Runtime support

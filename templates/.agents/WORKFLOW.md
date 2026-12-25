@@ -28,7 +28,7 @@ A project may configure one Reviewer route, or two: **Reviewer 1** (`reviewer`, 
 - Select **Reviewer 1** for routine and localized changes.
 - Select optional **Reviewer 2** for critical architecture, shared engines or contracts, security or privacy, and cross-module changes.
 - During task planning, the Orchestrator selects one Reviewer route and records the route and a brief justification on the Issue.
-- If the selected Reviewer 2 route is unavailable or its quota is exhausted before a verdict, the Orchestrator may explicitly route the review to Reviewer 1 for the same PR/head. Record the reason and route change on the Issue/PR; never silently fall back.
+- If the selected Reviewer 2 route has **confirmed quota exhaustion**, ensure the original Reviewer 2 session has ended without a verdict, then explicitly route the review to Reviewer 1 for the same PR/head. Record the quota-failure reason and route change on the Issue/PR. For any other failure, preserve existing error-handling rules and do not switch routes; never fall back silently.
 - Never launch both routes to obtain two Reviewer verdicts. A push invalidates the Reviewer verdict and the selected route reviews the new head.
 
 ## Gates
@@ -260,7 +260,7 @@ Remote head-branch deletion is controlled by GitHub's `delete_branch_on_merge` r
 ## Cancellation and blockers
 
 - **Cancellation is terminal.** On a user cancel, record `Status: Cancelled` in the Task Queue Record and the state on the Issue/PR, then stop dispatch, pushes and new PR activity for that task, and leave the branch, PR and any preview in place. Cancellation does not release the slot, does not delete the branch, and is not cleanup approval.
-- **Blockers are escalated, not absorbed.** A dependency on unmerged work, an unavailable pinned model or provider, a dirty or unowned worktree, a failing required check that is not caused by the task, or a technical disagreement after the single fix round is a blocker: record `Blocked` with the reason and report the failing evidence; ask the user to decide when the blocker requires a user choice.
+- **Blockers are escalated, not absorbed.** A dependency on unmerged work, an unavailable pinned model or provider, a dirty or unowned worktree, a failing required check that is not caused by the task, or a technical disagreement after the single fix round is a blocker: record `Blocked` with the reason and report the failing evidence; ask the user to decide when the blocker requires a user choice. The only route exception is the explicit Reviewer 2 → Reviewer 1 fallback on confirmed quota exhaustion defined in [Reviewer routes](#reviewer-routes).
 - **Never route around a blocker** by switching provider or model silently, opening a replacement PR, skipping required review, or temporarily weakening a check.
 - Reopen or restart a cancelled task only on explicit user instruction, and say what state it is being restarted from.
 

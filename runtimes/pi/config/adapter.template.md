@@ -69,7 +69,7 @@ T3's Pi driver launches `["--mode","rpc", …launchArgs]`. An RPC-mode parent ca
 
 Reviewer 1 is `reviewer` / `{{INSTANCE_PREFIX}}_reviewer`. {{REVIEWER2_ROUTE_NOTE}}
 
-The Orchestrator selects one Reviewer route per PR/head from the Issue's Reviewer field and launches only that route. Reviewer 1 and optional Reviewer 2 share the same read-only Reviewer contract and tools; one verdict from the selected route is the single Reviewer verdict. Never launch both routes or require two Reviewer verdicts. If Reviewer 2 is selected and its quota is exhausted before a verdict, explicitly route the same PR/head to Reviewer 1 and record the reason; never switch silently. When using `t3` mode, each Reviewer route's instance launchArgs must carry explicit `--provider`/`--model`/`--thinking` pins so the selected route cannot inherit another route's default.
+The Orchestrator selects one Reviewer route per PR/head from the Issue's Reviewer field and launches only that route. Reviewer 1 and optional Reviewer 2 share the same read-only Reviewer contract and tools; one verdict from the selected route is the single Reviewer verdict. Never launch both routes or require two Reviewer verdicts. Fallback from Reviewer 2 to Reviewer 1 is allowed only on confirmed quota exhaustion, after ensuring the original Reviewer 2 session has ended without a verdict, with the quota reason and route change recorded; for other failures preserve existing error-handling rules and never switch silently. When using `t3` mode, each Reviewer route's instance launchArgs must carry explicit `--provider`/`--model`/`--thinking` pins so the selected route cannot inherit another route's default.
 
 ## Slot inventory
 
@@ -117,7 +117,7 @@ The Tester has a **verification checkout** of its own, `{{TESTER_WORKTREE}}`, cr
 
 {{MODEL_TABLE}}
 
-A pinned model is a hard dependency. If a pinned provider or model is unavailable, rate-limited or out of quota: **stop and report** the role, the pinned model, the failing check and the error text. Never silently switch provider or model and never edit another role's definition to route around an outage. Changing a pin is a user decision recorded on the Issue/PR. A child started before a pin change keeps its old model until it is restarted — restart, do not resume.
+A pinned model is a hard dependency. If a pinned provider or model is unavailable, rate-limited or out of quota: **stop and report** the role, the pinned model, the failing check and the error text. Never silently switch provider or model and never edit another role's definition to route around an outage; the only route exception is the explicitly recorded Reviewer 2 → Reviewer 1 fallback on confirmed quota exhaustion after the original session ends without a verdict ([Reviewer routes](#reviewer-routes)). Changing a pin is a user decision recorded on the Issue/PR. A child started before a pin change keeps its old model until it is restarted — restart, do not resume.
 
 ## What the definitions do not enforce
 

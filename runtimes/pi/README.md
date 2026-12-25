@@ -6,7 +6,7 @@ The workflow in `templates/.agents/` is runtime-independent. This adapter is the
 setup.sh                     installer: writes documents, worktrees, runtime state
 agents/coder.template.md     one per slot, bound to that slot's worktree
 agents/tester.template.md    one, read-only, bound to its verification checkout
-agents/reviewer.template.md  one, read-only, bound to the canonical checkout
+agents/reviewer.template.md  Reviewer 1 and optional Reviewer 2, read-only, canonical checkout
 agents/principal-engineer.template.md
 config/orchestrator.template.md  appended system prompt for the Orchestrator session
 config/adapter.template.md       generated .agents/runtimes/pi.md (slot inventory)
@@ -20,17 +20,17 @@ config/*.example.json            user-level and project-level settings/models/T3
 | Orchestrator | the user's own session plus `.pi/orchestrator.md` | project root | whatever the user grants |
 | Coder | `coder-1` … `coder-N` | that slot's worktree | `read,bash,edit,write` |
 | Tester | `tester` | its own detached verification checkout | `read,bash` (read-only) |
-| Reviewer | `reviewer` | project root | `read,bash` (read-only) |
+| Reviewer | `reviewer` (Reviewer 1); optional `reviewer-2` (Reviewer 2) | project root | `read,bash` (read-only) |
 | Principal Engineer | `principal-engineer` | project root | `read,bash` |
 
-Coder definitions also deny the subagent tools: a Coder does not delegate its own task. The Tester, Reviewer and Principal Engineer deny `edit` and `write` at the tool level as well as in prose.
+Coder definitions also deny the subagent tools: a Coder does not delegate its own task. The Tester, Reviewer 1, optional Reviewer 2 and Principal Engineer deny `edit` and `write` at the tool level as well as in prose.
 
 ## Delegation modes
 
 The adapter supports two launch modes; `subagent` is the default and `t3` is optional.
 
 - **`subagent`** uses Pi's native `subagent` tool with a definition name. The definition's `cwd:` is applied, its `tools`/`deny-tools` frontmatter bounds the tool surface, and the call returns when the child finishes. This is the only mode `--verify` can check, because its guarantees are in generated files.
-- **`t3`** uses an asynchronous T3 Code `delegate_task` against role-specific Pi provider instances: `<prefix>_coder_<n>`, `<prefix>_tester`, `<prefix>_reviewer` and `<prefix>_orchestrator`, where `<prefix>` is derived from the project name. Each Coder, Tester and Reviewer instance appends its role definition with `--append-system-prompt` and allows only that role's tools; the Orchestrator instance appends only the Orchestrator prompt. A role child therefore has no agent-launching tool in its configured surface.
+- **`t3`** uses an asynchronous T3 Code `delegate_task` against role-specific Pi provider instances: `<prefix>_coder_<n>`, `<prefix>_tester`, `<prefix>_reviewer` (Reviewer 1), optional `<prefix>_reviewer_2` (Reviewer 2) and `<prefix>_orchestrator`, where `<prefix>` is derived from the project name. Each Coder, Tester and Reviewer instance appends its role definition with `--append-system-prompt` and allows only that role's tools; the Orchestrator instance appends only the Orchestrator prompt. A role child therefore has no agent-launching tool in its configured surface.
 
 Select `t3` only after creating all instances from `config/t3-provider.example.json` in `~/.t3/userdata/settings.json`. The installer writes none of them and `--verify` cannot attest to them; the probe is one throwaway child reporting its role and tool surface. In `t3` mode the definition's `cwd:` is not applied (the child starts in the parent's checkout), so the brief must require a first `cd` to the slot or Tester checkout.
 
@@ -51,7 +51,7 @@ The Tester does not run in a Coder slot and does not share the canonical checkou
 | `session-mode: standalone` | fresh context | a child gets a self-contained brief, not a copy of the parent's chat |
 | `report-context-usage` | `false` | keeps the report about the task |
 
-Pins are optional. Without `--model` the definition carries a comment instead of a `model:` line and the role inherits the session's model; that is a visible choice in the file, not a silent default.
+Pins are optional. Without `--model` the definition carries a comment instead of a `model:` line and the role inherits the session's model; that is a visible choice in the file, not a silent default. Reviewer 2 is generated only when `--reviewer2-model` or `--reviewer2-thinking` is supplied; otherwise Reviewer 1 is the only Reviewer route.
 
 ## Placeholders
 
@@ -62,6 +62,7 @@ Pins are optional. Without `--model` the definition carries a comment instead of
 | `{{PROJECT_NAME}}`, `{{PROJECT_ROOT}}`, `{{BASE_BRANCH}}` | target project identity |
 | `{{CODER_COUNT}}`, `{{WORKTREE_ROOT}}`, `{{BRANCH_PREFIX}}` | slot configuration |
 | `{{AGENT_NAME}}`, `{{CODER_INDEX}}`, `{{WORKTREE_PATH}}`, `{{RESIDENT_BRANCH}}` | per-slot identity |
+| `{{REVIEWER_AGENT_NAME}}` | generated Reviewer definition name (`reviewer` or `reviewer-2`) |
 | `{{OTHER_CHECKOUTS}}` | the checkouts this role must not touch |
 | `{{TESTER_WORKTREE}}` | the Tester's detached verification checkout |
 | `{{MODEL_BLOCK}}` | the pin lines, or the "not pinned" comment |
@@ -70,6 +71,7 @@ Pins are optional. Without `--model` the definition carries a comment instead of
 | `{{PI_BINARY}}`, `{{PI_PACKAGES}}`, `{{GENERATED_AT}}` | environment facts recorded in the adapter |
 | `{{PRODUCTION_HOST_NOTE}}` | production-only host warning, or the explicit absence of one |
 | `{{INSTANCE_PREFIX}}` | project-derived prefix for the optional T3 role instances (`pi_<project>`) |
+| `{{REVIEWER2_TEAM_BLOCK}}`, `{{REVIEWER2_T3_INSTANCE_LIST}}`, `{{REVIEWER2_T3_TABLE_ROW}}`, `{{REVIEWER2_ROUTE_NOTE}}` | optional Reviewer 2 route documentation generated when configured |
 
 Adding a placeholder means adding it to the `render` loop in `setup.sh`. Unknown placeholders stay literal on purpose: a typo should be visible in the generated file, not silently empty.
 

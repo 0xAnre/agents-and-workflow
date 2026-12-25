@@ -33,7 +33,7 @@ The Orchestrator starts each role with T3 Code's `delegate_task` and does not wa
 | `delegate_task` field | Value |
 | --- | --- |
 | `mode` | `async` |
-| `target.providerInstanceId` | the role's own instance, `{{INSTANCE_PREFIX}}_coder_<n>`, `{{INSTANCE_PREFIX}}_tester`, `{{INSTANCE_PREFIX}}_reviewer` |
+| `target.providerInstanceId` | the role's own instance, `{{INSTANCE_PREFIX}}_coder_<n>`, `{{INSTANCE_PREFIX}}_tester`, `{{INSTANCE_PREFIX}}_reviewer`{{REVIEWER2_T3_INSTANCE_LIST}} |
 | `isolation` | `shared` — every role already has its own checkout, so no extra worktree is created |
 
 An async call returns immediately with a "do not wait or poll" status. The Orchestrator never waits, never polls and never re-enters a wait: a completion wakes it, and it dispatches the next task into a free slot at once.
@@ -45,7 +45,7 @@ An async call returns immediately with a "do not wait or poll" status. The Orche
 | `{{INSTANCE_PREFIX}}_coder_<n>` | `--tools read,bash,edit,write --exclude-tools 'mcp__*' --append-system-prompt {{PROJECT_ROOT}}/.pi/agents/coder-<n>.md` — `<n>` is the 1-based slot number, `coder-1` … `coder-N` |
 | `{{INSTANCE_PREFIX}}_tester` | `--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt {{PROJECT_ROOT}}/.pi/agents/tester.md` |
 | `{{INSTANCE_PREFIX}}_reviewer` | `--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt {{PROJECT_ROOT}}/.pi/agents/reviewer.md` |
-| `{{INSTANCE_PREFIX}}_orchestrator` | `--append-system-prompt {{PROJECT_ROOT}}/.pi/orchestrator.md` |
+{{REVIEWER2_T3_TABLE_ROW}}| `{{INSTANCE_PREFIX}}_orchestrator` | `--append-system-prompt {{PROJECT_ROOT}}/.pi/orchestrator.md` |
 
 Each entry is `{driver, displayName, enabled, config}`, with the Pi driver's settings nested under `config`: `driver` is `pi`, and `config` holds `binaryPath` (`{{PI_BINARY}}`) and `launchArgs`. The instance ids must use the installer-derived `{{INSTANCE_PREFIX}}`; a hand-written prefix that differs will not match the launch target. Both `config` fields are **strings**: `launchArgs` is one trimmed string the driver tokenizes into arguments, so an array is not the accepted shape and silently falls back to the empty default. The entry shape, with the reviewer's `launchArgs` shown as one string:
 
@@ -63,7 +63,13 @@ Two properties of those flags carry the model:
 
 T3's Pi driver launches `["--mode","rpc", …launchArgs]`. An RPC-mode parent cannot receive a later steer, so an awaited launch would block the Orchestrator for the child's whole lifetime; the async, no-wait protocol keeps launches non-blocking.
 
-**One launch per role per head.** Do not launch the same role twice for one head, and do not start a replacement while a child for that head runs. A push invalidates both verdicts, so Tester and Reviewer are each launched again for the new head.
+**One launch per role per head.** Do not launch the same role twice for one head, and do not start a replacement while a child for that head runs. A push invalidates both verdicts, so Tester and Reviewer are each launched again for the new head. Reviewer 1 and optional Reviewer 2 are alternate routes of the single `reviewer` role: launch only the selected route, and one Reviewer verdict blocks launching either route again for that head.
+
+## Reviewer routes
+
+Reviewer 1 is `reviewer` / `{{INSTANCE_PREFIX}}_reviewer`. {{REVIEWER2_ROUTE_NOTE}}
+
+The Orchestrator selects one Reviewer route per PR/head from the Issue's Reviewer field and launches only that route. Reviewer 1 and optional Reviewer 2 share the same read-only Reviewer contract and tools; one verdict from the selected route is the single Reviewer verdict. Never launch both routes or require two Reviewer verdicts. Fallback from Reviewer 2 to Reviewer 1 is allowed only on confirmed quota exhaustion, after ensuring the original Reviewer 2 session has ended without a verdict, with the quota reason and route change recorded; for other failures preserve existing error-handling rules and never switch silently. When using `t3` mode, each Reviewer route's instance launchArgs must carry explicit `--provider`/`--model`/`--thinking` pins so the selected route cannot inherit another route's default.
 
 ## Slot inventory
 
@@ -97,10 +103,10 @@ The Tester has a **verification checkout** of its own, `{{TESTER_WORKTREE}}`, cr
    - `subagent` (default): launch `{{CODER_AGENT_NAMES}}` with Pi's `subagent` tool. Each definition sets `cwd:` to its own worktree, so the child starts there; pass the absolute worktree path in the task as well, and tell the child to stop and report if it finds itself elsewhere.
    - `t3`: call `delegate_task` with `mode: async`, `target.providerInstanceId` set to the free slot's instance (`{{INSTANCE_PREFIX}}_coder_<n>`) and `isolation: shared`. The instance appends that slot's definition, but only the appended text applies — its `cwd:` line does not — so pass the absolute worktree path in the brief, require the child to `cd` there on its first command, and tell it to stop and report if it finds itself elsewhere. Do not wait for the response beyond noting it started.
 
-4. **Verify and review the same head in parallel.** Launch `tester` and `reviewer` in one round, both with the PR link and the exact head SHA. In `t3` mode both are async and neither waits on the other.
+4. **Verify and review the same head in parallel.** Launch `tester` and the selected Reviewer route in one round, both with the PR link and the exact head SHA. In `t3` mode both are async and neither waits on the other.
 
    - `tester` runs in `{{TESTER_WORKTREE}}`, not the canonical checkout: `git fetch origin <task-branch>`, `git switch --detach "$(git rev-parse FETCH_HEAD)"`, confirm `git rev-parse HEAD` equals the briefed SHA, run the project's required commands, report a per-check result and one verdict tied to that SHA. A T3 child starts in the parent's checkout, so its brief must require `cd {{TESTER_WORKTREE}}` as its first command and a stop-and-report if it finds itself elsewhere.
-   - `reviewer` runs read-only (`tools: read,bash`) in the canonical checkout and reviews the actual diff (`git diff origin/{{BASE_BRANCH}}...<task-branch>`). It does not check out another slot's branch.
+   - `reviewer` (Reviewer 1) or optional `reviewer-2` (Reviewer 2) runs read-only (`tools: read,bash`) in the canonical checkout and reviews the actual diff (`git diff origin/{{BASE_BRANCH}}...<task-branch>`). Use the route recorded on the Issue and never launch both routes. It does not check out another slot's branch.
    - Neither replaces the other, and a Coder never performs either on its own PR. A new push makes both results stale: re-run both.
 
 5. **Release only after a verified user merge.** The user alone merges. A slot keeps its PR and stays assigned until the user merges it; review, waiting, hold or cancellation does not release it. Post-merge housekeeping returns a released slot to `{{BRANCH_PREFIX}}<n>`: switch only when the tree is clean, fast-forward only, never delete a remote branch.
@@ -111,7 +117,7 @@ The Tester has a **verification checkout** of its own, `{{TESTER_WORKTREE}}`, cr
 
 {{MODEL_TABLE}}
 
-A pinned model is a hard dependency. If a pinned provider or model is unavailable, rate-limited or out of quota: **stop and report** the role, the pinned model, the failing check and the error text. Never silently switch provider or model and never edit another role's definition to route around an outage. Changing a pin is a user decision recorded on the Issue/PR. A child started before a pin change keeps its old model until it is restarted — restart, do not resume.
+A pinned model is a hard dependency. If a pinned provider or model is unavailable, rate-limited or out of quota: **stop and report** the role, the pinned model, the failing check and the error text. Never silently switch provider or model and never edit another role's definition to route around an outage; the only route exception is the explicitly recorded Reviewer 2 → Reviewer 1 fallback on confirmed quota exhaustion after the original session ends without a verdict ([Reviewer routes](#reviewer-routes)). Changing a pin is a user decision recorded on the Issue/PR. A child started before a pin change keeps its old model until it is restarted — restart, do not resume.
 
 ## What the definitions do not enforce
 

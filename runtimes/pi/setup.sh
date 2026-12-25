@@ -23,6 +23,8 @@ THINKING=""
 CODER_THINKING=""
 REVIEWER_MODEL=""
 REVIEWER_THINKING=""
+REVIEWER2_MODEL=""
+REVIEWER2_THINKING=""
 PRINCIPAL_MODEL=""
 PRINCIPAL_THINKING=""
 TESTER_MODEL=""
@@ -51,6 +53,9 @@ Usage: runtimes/pi/setup.sh [options]
   --coder-thinking LEVEL     Override the Coder thinking level
   --reviewer-model REF       Override the Reviewer pin ("inherit" = no pin)
   --reviewer-thinking LEVEL  Override the Reviewer thinking level
+  --reviewer2-model REF      Optional Reviewer 2 pin ("inherit" = enabled, no pin)
+  --reviewer2-thinking LEVEL Optional Reviewer 2 thinking level
+  --no-reviewer2             Disable and remove the optional Reviewer 2 route
   --principal-model REF      Principal Engineer pin ("inherit" = no pin)
   --principal-thinking LEVEL Principal Engineer thinking level
   --tester-model REF         Override the Tester pin ("inherit" = no pin)
@@ -94,6 +99,8 @@ need_value() { [ $# -ge 2 ] && [ -n "${2-}" ] || die_usage "option $1 needs a va
 
 tester_worktree() { printf '%s/tester' "$WORKTREE_ROOT"; }
 
+reviewer2_enabled() { [ -n "$REVIEWER2_MODEL" ] || [ -n "$REVIEWER2_THINKING" ]; }
+
 record_file() { printf '%s/.pi/agents-and-workflow.conf' "$1"; }
 
 # Install parameters are persisted so that re-running and --verify do not depend
@@ -113,6 +120,8 @@ load_record() {
       CODER_THINKING) CODER_THINKING="$value" ;;
       REVIEWER_MODEL) REVIEWER_MODEL="$value" ;;
       REVIEWER_THINKING) REVIEWER_THINKING="$value" ;;
+      REVIEWER2_MODEL) REVIEWER2_MODEL="$value" ;;
+      REVIEWER2_THINKING) REVIEWER2_THINKING="$value" ;;
       PRINCIPAL_MODEL) PRINCIPAL_MODEL="$value" ;;
       PRINCIPAL_THINKING) PRINCIPAL_THINKING="$value" ;;
       TESTER_MODEL) TESTER_MODEL="$value" ;;
@@ -147,6 +156,8 @@ write_record() {
     printf 'CODER_THINKING=%s\n' "$CODER_THINKING"
     printf 'REVIEWER_MODEL=%s\n' "$REVIEWER_MODEL"
     printf 'REVIEWER_THINKING=%s\n' "$REVIEWER_THINKING"
+    printf 'REVIEWER2_MODEL=%s\n' "$REVIEWER2_MODEL"
+    printf 'REVIEWER2_THINKING=%s\n' "$REVIEWER2_THINKING"
     printf 'PRINCIPAL_MODEL=%s\n' "$PRINCIPAL_MODEL"
     printf 'PRINCIPAL_THINKING=%s\n' "$PRINCIPAL_THINKING"
     printf 'TESTER_MODEL=%s\n' "$TESTER_MODEL"
@@ -186,6 +197,9 @@ while [ $# -gt 0 ]; do
     --coder-thinking) need_value "$@"; CODER_THINKING="$2"; shift 2 ;;
     --reviewer-model) need_value "$@"; REVIEWER_MODEL="$2"; shift 2 ;;
     --reviewer-thinking) need_value "$@"; REVIEWER_THINKING="$2"; shift 2 ;;
+    --reviewer2-model) need_value "$@"; REVIEWER2_MODEL="$2"; shift 2 ;;
+    --reviewer2-thinking) need_value "$@"; REVIEWER2_THINKING="$2"; shift 2 ;;
+    --no-reviewer2) REVIEWER2_MODEL=""; REVIEWER2_THINKING=""; shift ;;
     --principal-model) need_value "$@"; PRINCIPAL_MODEL="$2"; shift 2 ;;
     --principal-thinking) need_value "$@"; PRINCIPAL_THINKING="$2"; shift 2 ;;
     --tester-model) need_value "$@"; TESTER_MODEL="$2"; shift 2 ;;
@@ -323,8 +337,27 @@ build_tables() {
 | Tester | $(model_label "${TESTER_MODEL:-$MODEL}") | ${TESTER_THINKING:-${THINKING:-model default}} | Orchestrator |"
   MODEL_TABLE="$MODEL_TABLE
 | Reviewer | $(model_label "${REVIEWER_MODEL:-$MODEL}") | ${REVIEWER_THINKING:-${THINKING:-model default}} | Orchestrator |"
+  if reviewer2_enabled; then
+    MODEL_TABLE="$MODEL_TABLE
+| Reviewer 2 (\`reviewer-2\`) | $(model_label "${REVIEWER2_MODEL:-$MODEL}") | ${REVIEWER2_THINKING:-${THINKING:-model default}} | Orchestrator |"
+  fi
   MODEL_TABLE="$MODEL_TABLE
 | Principal Engineer | $(model_label "${PRINCIPAL_MODEL:-$MODEL}") | ${PRINCIPAL_THINKING:-${THINKING:-model default}} | user only |"
+}
+
+build_reviewer2_blocks() {
+  REVIEWER2_TEAM_BLOCK=""
+  REVIEWER2_T3_INSTANCE_LIST=""
+  REVIEWER2_T3_TABLE_ROW=""
+  REVIEWER2_ROUTE_NOTE="No optional Reviewer 2 route is configured; Reviewer 1 (\`reviewer\`) handles all reviews."
+  if reviewer2_enabled; then
+    REVIEWER2_TEAM_BLOCK="
+- \`reviewer-2\` — optional Reviewer 2 route for critical architecture, shared engines or contracts, security/privacy and cross-module changes; read-only code review in the canonical checkout. No slot."
+    REVIEWER2_T3_INSTANCE_LIST=", \`${INSTANCE_PREFIX}_reviewer_2\`"
+    REVIEWER2_T3_TABLE_ROW="| \`${INSTANCE_PREFIX}_reviewer_2\` | \`--tools read,bash --exclude-tools 'mcp__*' --append-system-prompt ${PROJECT_ROOT}/.pi/agents/reviewer-2.md\` |
+"
+    REVIEWER2_ROUTE_NOTE="Optional Reviewer 2 is \`reviewer-2\` / \`${INSTANCE_PREFIX}_reviewer_2\`; both routes use the same read-only Reviewer contract and a verdict from either is the single Reviewer verdict."
+  fi
 }
 
 build_coder_lists() {
@@ -394,7 +427,9 @@ render() {
               AGENT_NAME CODER_INDEX WORKTREE_PATH RESIDENT_BRANCH OTHER_CHECKOUTS \
               MODEL_BLOCK IDENTITY_BLOCK BRANCH_PREFIX SLOT_TABLE SLOT_EXAMPLE \
               CODER_AGENT_NAMES MODEL_TABLE PI_BINARY PI_PACKAGES GENERATED_AT \
-              PRODUCTION_HOST_NOTE TESTER_WORKTREE INSTANCE_PREFIX; do
+              PRODUCTION_HOST_NOTE TESTER_WORKTREE INSTANCE_PREFIX \
+              REVIEWER_AGENT_NAME REVIEWER2_TEAM_BLOCK REVIEWER2_T3_INSTANCE_LIST \
+              REVIEWER2_T3_TABLE_ROW REVIEWER2_ROUTE_NOTE; do
     eval "value=\${$name-}"
     content=${content//"{{$name}}"/$value}
   done
@@ -636,6 +671,7 @@ run_install() {
   build_tables
   build_identity_block
   build_production_note
+  build_reviewer2_blocks
 
   info "agents-and-workflow → $PROJECT"
   info "  base: $BASE_REF   coders: $CODER_COUNT   worktrees: $WORKTREE_ROOT"
@@ -684,8 +720,21 @@ run_install() {
   build_tester_lists
   render "$SCRIPT_DIR/agents/tester.template.md" "$PROJECT/.pi/agents/tester.md"
 
+  REVIEWER_AGENT_NAME="reviewer"
   MODEL_BLOCK=$(build_model_block "${REVIEWER_MODEL:-$MODEL}" "${REVIEWER_THINKING:-$THINKING}")
   render "$SCRIPT_DIR/agents/reviewer.template.md" "$PROJECT/.pi/agents/reviewer.md"
+  if reviewer2_enabled; then
+    REVIEWER_AGENT_NAME="reviewer-2"
+    MODEL_BLOCK=$(build_model_block "${REVIEWER2_MODEL:-$MODEL}" "${REVIEWER2_THINKING:-$THINKING}")
+    render "$SCRIPT_DIR/agents/reviewer.template.md" "$PROJECT/.pi/agents/reviewer-2.md"
+  elif [ -f "$PROJECT/.pi/agents/reviewer-2.md" ]; then
+    if [ "$DRY_RUN" = 1 ]; then
+      info "  would remove stale $PROJECT/.pi/agents/reviewer-2.md"
+    else
+      rm -f "$PROJECT/.pi/agents/reviewer-2.md"
+      info "  removed stale $PROJECT/.pi/agents/reviewer-2.md (Reviewer 2 is not configured)"
+    fi
+  fi
   MODEL_BLOCK=$(build_model_block "${PRINCIPAL_MODEL:-$MODEL}" "${PRINCIPAL_THINKING:-$THINKING}")
   render "$SCRIPT_DIR/agents/principal-engineer.template.md" "$PROJECT/.pi/agents/principal-engineer.md"
 
@@ -724,6 +773,9 @@ run_install() {
   info "     so the Orchestrator session loads $PROJECT/.pi/orchestrator.md."
   info "     For the optional t3 delegation mode, create the ${INSTANCE_PREFIX}_coder_<n>,"
   info "     ${INSTANCE_PREFIX}_tester and ${INSTANCE_PREFIX}_reviewer instances too."
+  if reviewer2_enabled; then
+    info "     Add the optional ${INSTANCE_PREFIX}_reviewer_2 instance for Reviewer 2."
+  fi
   info "  4. Verify any time: $0 --project $PROJECT --verify"
 }
 
@@ -821,6 +873,15 @@ run_verify() {
   done
 
   check "reviewer definition bound to $PROJECT" grep -qx "cwd: $PROJECT" "$PROJECT/.pi/agents/reviewer.md"
+  if reviewer2_enabled; then
+    check "reviewer-2 definition present" test -f "$PROJECT/.pi/agents/reviewer-2.md"
+    check "reviewer-2 definition bound to $PROJECT" grep -qx "cwd: $PROJECT" "$PROJECT/.pi/agents/reviewer-2.md"
+    check "reviewer-2 tool set is read-only" grep -qx "tools: read,bash" "$PROJECT/.pi/agents/reviewer-2.md"
+    check "reviewer-2 generated file contains no credentials" no_secrets "$PROJECT/.pi/agents/reviewer-2.md"
+    check "reviewer-2 installation is independent of the template repository" self_contained "$PROJECT/.pi/agents/reviewer-2.md"
+  else
+    check "no stale reviewer-2 definition" test ! -f "$PROJECT/.pi/agents/reviewer-2.md"
+  fi
   check "principal-engineer definition bound to $PROJECT" grep -qx "cwd: $PROJECT" "$PROJECT/.pi/agents/principal-engineer.md"
   check "tester definition bound to $TESTER_WORKTREE" grep -qx "cwd: $TESTER_WORKTREE" "$PROJECT/.pi/agents/tester.md"
   check "tester verification checkout registered" worktree_is_registered "$TESTER_WORKTREE"

@@ -110,7 +110,7 @@ These documents are portable and versioned. Everything machine-specific — agen
 | 4. Test and review | Tester + selected Reviewer route, independently and in parallel | Both work on the **same head**: the Tester reproduces the checks the Issue's risk tier requires at the exact SHA; the selected Reviewer route judges the diff. Neither replaces the other |
 | 5. Fix | Coder | Same branch, same PR, in the single consolidated fix round; no replacement PR. Every push invalidates both verdicts and both re-verify the new head |
 | 6. Decide | Orchestrator → user | Exactly one conclusion with evidence: **MERGE-READY** (both verdicts approve the same current head, all required checks pass) or **NOT MERGE-READY** |
-| 7. Close | user, then Orchestrator | Only a verified user merge releases a slot and retires its preview artifacts |
+| 7. Close | user, then Orchestrator | Only a verified user merge releases a slot and retires its preview deployments/artifacts |
 
 ### Non-negotiables
 
@@ -120,6 +120,7 @@ These documents are portable and versioned. Everything machine-specific — agen
 - **A slot keeps its task until the user merges it.** Review, hold, waiting or cancellation does not free a slot.
 - **Stop conditions are reported, not cleaned.** Dirty worktrees, unmerged branches, unclear ownership, stale preview evidence, unavailable pinned models: report and stop.
 - **Missing evidence means NOT MERGE-READY.** No check, test verdict, review or preview may be inferred, borrowed from another head or skipped to unblock a merge.
+- **Hosted preview links are required when the project declares them.** Every browser-visible PR carries a current, isolated `Preview:` link in its description; a local run cannot replace a required hosted link, and a missing, stale or wrong-head link is NOT MERGE-READY.
 - **Two independent verdicts.** Functional verification (Tester) and code review (Reviewer) must both approve the same current head; the Tester never edits code, commits, pushes or merges.
 - **One Reviewer verdict.** Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) are alternate routes of the single Reviewer role. The Orchestrator selects one per PR/head during task planning and records a brief justification; never launch both or require two Reviewer verdicts. Fallback from Reviewer 2 to Reviewer 1 is allowed only on confirmed quota exhaustion, after the original Reviewer 2 session has ended without a verdict, with the quota reason and route change recorded; other failures preserve existing error handling.
 - **No credentials in the repository.** The installer writes none and copies none.

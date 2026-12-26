@@ -36,6 +36,10 @@ Select `t3` only after creating all instances from `config/t3-provider.example.j
 
 The full mechanics are generated into the project's adapter from `config/adapter.template.md`.
 
+## Pull request previews
+
+The generated adapter does not assume a hosted preview. Its `Pull request previews` section points to the project's tracked preview policy and provider mechanics: URL pattern, publish/refresh command or event-driven workflow, verification, isolation checks, access model, retention owner and cleanup commands. A project that declares hosted previews records them in tracked `AGENTS.md` or documentation it links; otherwise local-run preview evidence applies. Provider credentials belong in the project's secret store and never in generated files or the repository.
+
 The Tester does not run in a Coder slot and does not share the canonical checkout: the installer creates one detached verification checkout beside the slots (`<worktree root>/tester`). The Tester fetches the task branch there and detaches to the exact head under test, so it can reach any PR head without moving another agent's worktree. Build artifacts and a detached HEAD in that checkout are expected.
 
 ## Frontmatter fields, and why

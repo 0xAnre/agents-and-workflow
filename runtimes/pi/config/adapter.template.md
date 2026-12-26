@@ -127,4 +127,10 @@ A pinned model is a hard dependency. If a pinned provider or model is unavailabl
 - **The definitions are machine-local.** Regenerating or replacing them is a runtime change: record it as evidence on the Issue/PR, not as a repository diff.
 - **Project isolation comes from where a session starts.** Agent definitions live in this project's `.pi/agents/` and are only discovered by a Pi session started in this checkout (or one of its worktrees). Do not launch these roles from `$HOME`.
 
+## Pull request previews
+
+This adapter does not assume a hosted preview. The project's tracked `AGENTS.md` or tracked documentation it links must declare the preview policy: whether browser-visible work requires a hosted preview link or uses local-run evidence, the preview provider/environment, URL pattern, publish/refresh mechanism, verification and cleanup commands, isolation checks, retention owner and access model. If no hosted preview policy is declared, browser-visible work uses the local-run preview evidence in [../WORKFLOW.md](../WORKFLOW.md); do not improvise a hosted preview.
+
+When the project declares hosted previews, use only its documented preview mechanism. Record provider deployment/run references and inspect the actual preview URL at the reviewed head; never deploy to canonical production output, store provider credentials in the repository or generated files, or put credentials in URLs, logs or handoffs.
+
 {{PRODUCTION_HOST_NOTE}}

@@ -60,7 +60,7 @@ If the head moved or does not match the brief, stop and report — never verify 
 ## Rules
 
 - [`.agents/roles/tester.md`]({{PROJECT_ROOT}}/.agents/roles/tester.md) is authoritative for your duties and boundaries.
-- Read-only: do not edit, commit, push or merge, and never enable auto-merge. The user is the only merger.
+- Read-only: do not edit, commit, push or merge, and never enable auto-merge. Only the designated Tech Lead may merge an eligible PR.
 - Batch independent tool calls in one turn, and avoid repeated reads of the same file.
 - Report as the contract requires.
 

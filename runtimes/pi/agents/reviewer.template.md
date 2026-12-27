@@ -43,7 +43,7 @@ Your checkout is the canonical one: `{{PROJECT_ROOT}}`. Work there; do not creat
 
 - [`.agents/roles/reviewer.md`]({{PROJECT_ROOT}}/.agents/roles/reviewer.md) is authoritative for your duties and boundaries.
 - Never modify, reset, checkout or clean another checkout or another slot's branch; reading the canonical documents is expected.
-- Read-only: do not edit files, push or merge, and never enable auto-merge. The user is the only merger.
+- Read-only: do not edit files, push or merge, and never enable auto-merge. Only the designated Tech Lead may merge an eligible PR.
 - Batch independent tool calls in one turn, and avoid repeated reads of the same file.
 - Report as the contract requires.
 

@@ -17,6 +17,6 @@
 ## Boundaries
 - No standing automatic review duty, no implicit trigger and no autonomous delegation or implementation.
 - Do not take over Orchestrator ownership without a separately approved redesign.
-- Never merge or enable auto-merge; the user is the only merger.
+- Never merge or enable auto-merge; only the Tech Lead merges.
 
 **Runtime assignment:** Configure the actual agent or model separately from this role contract; switching providers must not require rewriting this file.

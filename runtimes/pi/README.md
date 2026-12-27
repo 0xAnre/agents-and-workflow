@@ -17,11 +17,14 @@ config/*.example.json            user-level and project-level settings/models/T3
 
 | Role | Definition | `cwd` | Tool set |
 | --- | --- | --- | --- |
-| Orchestrator | the user's own session plus `.pi/orchestrator.md` | project root | whatever the user grants |
+| Tech Lead | the user's designated session plus `TECH_LEAD.md` | project root (anywhere with repository access) | whatever the user grants |
+| Orchestrator | the designated session plus `.pi/orchestrator.md` | project root | whatever the user grants |
 | Coder | `coder-1` … `coder-N` | that slot's worktree | `read,bash,edit,write` |
 | Tester | `tester` | its own detached verification checkout | `read,bash` (read-only) |
 | Reviewer | `reviewer` (Reviewer 1); optional `reviewer-2` (Reviewer 2) | project root | `read,bash` (read-only) |
 | Principal Engineer | `principal-engineer` | project root | `read,bash` |
+
+The Tech Lead has no generated definition or role instance: the installer copies the versioned `TECH_LEAD.md` contract to the project root and `--verify` checks it matches. It and the Orchestrator are separate designated sessions; they exchange explicit, correlated replies as described in the generated adapter, not through the Orchestrator's internal `subagent`/`delegate_task` launches. Neither installation nor tool access grants project GO, task GO or merge authority.
 
 Coder definitions also deny the subagent tools: a Coder does not delegate its own task. The Tester, Reviewer 1, optional Reviewer 2 and Principal Engineer deny `edit` and `write` at the tool level as well as in prose.
 
@@ -92,7 +95,7 @@ gh pr list --head <task-branch> --state all          # must be empty
 git -C <slot> fetch origin
 git -C <slot> switch -c <task-branch> origin/<base>
 # then launch coder-N, verify with tester and review with reviewer in parallel,
-# and release only after a user merge
+# and release only after a verified Tech Lead merge and housekeeping
 ```
 
 ## Isolation stubs

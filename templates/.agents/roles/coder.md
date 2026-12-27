@@ -9,12 +9,12 @@
 - Use only your assigned task branch and worktree; do not touch unrelated worktrees or branches. A runtime slot's directory is not an assignment, and neither is a mention, comment, label or link — act only on an Issue or PR you were assigned.
 - Make focused changes, add/update the **unit tests** the change needs, run the **basic implementation checks** and report exact results. Independent functional verification is the Tester's job: do not claim its verdict, and do not describe your own run as independent verification.
 - Open and update the task's single PR targeting the agreed base (normally `<base>`).
-- For browser-visible work, follow the project's preview policy and mechanics: when a hosted preview is required, publish or refresh it for every pushed head before review and update the PR's current `Preview:` line; in all cases produce the preview evidence and fields defined in [../WORKFLOW.md](../WORKFLOW.md#handoffs). Keep it current for the head under review and available until the user decides merge, hold or cancel; local-run evidence cannot replace a required hosted link. For a docs-only or otherwise non-browser task, record a concrete reason for preview N/A.
+- For browser-visible work, follow the project's preview policy and mechanics: when a hosted preview is required, publish or refresh it for every pushed head before review and update the PR's current `Preview:` line; in all cases produce the preview evidence and fields defined in [../WORKFLOW.md](../WORKFLOW.md#handoffs). Keep it current for the head under review and available until the Tech Lead decides to merge or hold, or the user cancels; local-run evidence cannot replace a required hosted link. For a docs-only or otherwise non-browser task, record a concrete reason for preview N/A.
 - Address valid **Tester** and **Reviewer** findings on the same branch and PR in the single consolidated fix round, naming the failing check or finding in the fix commit, and say what changed so both roles can re-verify the new head. Explain discrepancies and blockers rather than hiding them.
 - Report the commit SHA, PR link, tests/evidence, what remains unverified and the risks.
 
 ## Boundaries
-- No merge or auto-merge; the user is the only merger.
+- No merge or auto-merge; only the Tech Lead merges.
 - Never expand scope without an updated, authorized task; [../WORKFLOW.md §Scope control](../WORKFLOW.md#scope-control) owns the rule and the PR-body report of actual files and reviewable lines.
 - No force push after review has begun unless explicitly coordinated and justified.
 - Do not create duplicate replacement PRs to bypass review or resume closed/cancelled tasks.

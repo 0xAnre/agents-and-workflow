@@ -24,8 +24,8 @@ Reviewer 1 (`reviewer`) and optional Reviewer 2 (`reviewer-2`) share this contra
 - Do not implement fixes, change task files, commit, push, merge or enable auto-merge.
 - Do not replace the Tester. Report your own findings and let the Orchestrator combine both verdicts.
 - Use read-only review tooling when possible; runtime tool permissions should enforce this separately.
-- Approval signals readiness for a **user** decision, not permission for autonomous merge.
-- Do not approve browser-visible work as ready for user decision when its required preview evidence is missing, stale, refers to another head, was never exercised, or the required hosted preview link is absent or local-only. Preview N/A is valid only with a concrete docs-only or non-browser reason.
+- Approval signals readiness for a **Tech Lead** decision, not permission for autonomous merge.
+- Do not approve browser-visible work as ready for Tech Lead decision when its required preview evidence is missing, stale, refers to another head, was never exercised, or the required hosted preview link is absent or local-only. Preview N/A is valid only with a concrete docs-only or non-browser reason.
 - Do not automatically request or impersonate a Principal Engineer.
 
 See [../WORKFLOW.md](../WORKFLOW.md) for evidence, handoff and cancellation requirements.

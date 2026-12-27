@@ -33,7 +33,7 @@ Your checkout is the canonical one: `{{PROJECT_ROOT}}`. Read it directly; do not
 ## Rules
 
 - [`.agents/roles/principal-engineer.md`]({{PROJECT_ROOT}}/.agents/roles/principal-engineer.md) is authoritative for your duties and boundaries.
-- Read-only: do not edit files, push, merge or delegate, and never enable auto-merge. The user is the only merger.
+- Read-only: do not edit files, push, merge or delegate, and never enable auto-merge. Only the designated Tech Lead may merge an eligible PR.
 - Report as the contract requires.
 
 ## Report back

@@ -667,6 +667,11 @@ prune_stale_coders() {
   done
 }
 
+# Recognize authority clauses shipped in previous project guides, including Markdown emphasis.
+legacy_authority_lines() {
+  grep -inE 'only the user merges|user (alone merges|is the only merger)|no agent merges|agents never merge|top-level session.*is the.*orchestrator' "$PROJECT/AGENTS.md"
+}
+
 run_install() {
   build_tables
   build_identity_block
@@ -676,7 +681,8 @@ run_install() {
   info "agents-and-workflow → $PROJECT"
   info "  base: $BASE_REF   coders: $CODER_COUNT   worktrees: $WORKTREE_ROOT"
 
-  info "Workflow documents"
+  info "Workflow documents (installation grants no project GO, task GO or merge authority)"
+  install_doc "$REPO_ROOT/TECH_LEAD.md" "$PROJECT/TECH_LEAD.md"
   install_doc "$TEMPLATES/.agents/WORKFLOW.md" "$PROJECT/.agents/WORKFLOW.md"
   install_doc "$TEMPLATES/.agents/roles/orchestrator.md" "$PROJECT/.agents/roles/orchestrator.md"
   install_doc "$TEMPLATES/.agents/roles/coder.md" "$PROJECT/.agents/roles/coder.md"
@@ -684,7 +690,11 @@ run_install() {
   install_doc "$TEMPLATES/.agents/roles/reviewer.md" "$PROJECT/.agents/roles/reviewer.md"
   install_doc "$TEMPLATES/.agents/roles/principal-engineer.md" "$PROJECT/.agents/roles/principal-engineer.md"
   if [ -f "$PROJECT/AGENTS.md" ]; then
-    info "  AGENTS.md exists, left untouched (add the workflow section from templates/AGENTS.md)"
+    info "  AGENTS.md exists, left untouched (reconcile its authority rules with TECH_LEAD.md and templates/AGENTS.md)"
+    if legacy_authority_lines; then
+      warn "legacy authority rules above in $PROJECT/AGENTS.md must be reconciled before using this workflow"
+      conflicts=$((conflicts + 1))
+    fi
   else
     render "$TEMPLATES/AGENTS.md" "$PROJECT/AGENTS.md"
   fi
@@ -758,7 +768,7 @@ run_install() {
     info "Dry run: nothing was written."
   fi
   if [ "$conflicts" -gt 0 ]; then
-    warn "some files were left untouched; resolve the conflicts above or re-run with --force, which discards local edits."
+    warn "some files were left untouched; resolve the conflicts above. Existing AGENTS.md files require manual reconciliation."
     return 1
   fi
   if [ "$DRY_RUN" = 1 ]; then
@@ -843,6 +853,12 @@ run_verify() {
   local n p a s name idx rel
 
   check "AGENTS.md present" test -f "$PROJECT/AGENTS.md"
+  check "TECH_LEAD.md present" test -f "$PROJECT/TECH_LEAD.md"
+  check "TECH_LEAD.md matches source contract" cmp -s "$REPO_ROOT/TECH_LEAD.md" "$PROJECT/TECH_LEAD.md"
+  if [ -f "$PROJECT/AGENTS.md" ] && legacy_authority_lines; then
+    warn "reconcile the legacy authority rules above in $PROJECT/AGENTS.md before using this workflow"
+    checks_failed=$((checks_failed + 1))
+  fi
   check "WORKFLOW.md present" test -f "$PROJECT/.agents/WORKFLOW.md"
   check "orchestrator role present" test -f "$PROJECT/.agents/roles/orchestrator.md"
   check "coder role present" test -f "$PROJECT/.agents/roles/coder.md"

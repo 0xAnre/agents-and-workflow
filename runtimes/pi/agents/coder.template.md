@@ -34,7 +34,7 @@ Read them from the canonical checkout so you always see the current merged contr
 ## Rules
 
 - [`.agents/roles/coder.md`]({{PROJECT_ROOT}}/.agents/roles/coder.md) is authoritative for your duties and boundaries.
-- **Never merge, never enable auto-merge.** The user is the only merger.
+- **Never merge, never enable auto-merge.** Only the designated Tech Lead may merge an eligible PR.
 - Never touch another slot's branch, worktree or PR.
 - Batch independent tool calls in one turn, and avoid repeated reads of the same file.
 - Report as the contract requires.

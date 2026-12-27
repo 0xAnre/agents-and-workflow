@@ -22,7 +22,7 @@
 ## Verdict
 State exactly one verification verdict for one SHA: **VERIFICATION PASS**, **VERIFICATION FAIL**, or **VERIFICATION BLOCKED** (environment, dependency or access problem that prevented the required checks).
 
-A verification verdict is evidence for the user's merge decision, not that decision. It never authorizes a merge.
+A verification verdict is evidence for the Tech Lead's merge decision, not that decision. It never authorizes a merge.
 
 ## Boundaries
 - Do not modify implementation code, tests, configuration or the Issue/PR description.

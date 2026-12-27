@@ -4,12 +4,13 @@ This file is the project's **technical context**. The development process is run
 
 ## Session roles
 
-- The **top-level session** working in this checkout is the **Orchestrator** ([contract](.agents/roles/orchestrator.md)). It scopes, creates and assigns Issues, tracks status and blockers, and reports to the user. It does not implement.
+- The designated **Tech Lead** session reads `TECH_LEAD.md`, plans with the user, authorizes tasks under project GO and acts as Maintainer. A top-level session has no implicit authority.
+- The separate **Orchestrator** session follows its [contract](.agents/roles/orchestrator.md). It scopes, creates and assigns Issues, tracks status and blockers, and reports to the Tech Lead. It does not implement.
 - **Coder** sessions each own one assigned Issue in their own Git worktree; see the runtime adapter at [.agents/runtimes/pi.md](.agents/runtimes/pi.md) for the slot inventory and launch mechanics.
 - **Tester** sessions verify one PR against its Issue at the exact head in their own verification checkout, running the required automated, integration, regression and browser checks. They never edit code, commit, push or merge.
 - **Reviewer** sessions assess one PR read-only and never change code. Review does not replace testing.
 - **Principal Engineer** is consulted only when the user explicitly asks for it.
-- **Only the user merges.** No agent merges or enables auto-merge.
+- **Only the Tech Lead merges** after the workflow gates pass. Nobody enables auto-merge.
 
 ## Stack
 
@@ -64,7 +65,7 @@ Rules:
 - The PR description for an implementation task contains `Closes #<issue-number>`; use `Refs #<issue-number>` only for Issues that must stay open.
 - Task branches start from current `origin/{{BASE_BRANCH}}`; never stack unrecorded branches on unmerged work.
 - No force-push after review has begun unless explicitly coordinated and justified.
-- Agents never merge, never enable auto-merge, never delete unmerged remote branches.
+- Only the designated Tech Lead may merge a gated PR at its reviewed head. Nobody enables auto-merge or deletes unmerged remote branches.
 - `MERGE-READY` requires the Tester and the Reviewer to approve the same current head and all required checks to pass at that head.
 
 ## Runtime state

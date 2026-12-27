@@ -1,6 +1,6 @@
 # agents-and-workflow
 
-A lightweight, portable workflow for running a team of AI coding agents on a real repository: one Orchestrator, N Coders working in isolated Git worktrees, one independent Tester, one independent Reviewer (with an optional alternate Reviewer route), and an on-demand Principal Engineer. GitHub Issues are the task record and the user is the only merger.
+A lightweight, portable workflow for running a team of AI coding agents on a real repository: a user-appointed Tech Lead, one Orchestrator, N Coders working in isolated Git worktrees, one independent Tester, one independent Reviewer (with an optional alternate Reviewer route), and an on-demand Principal Engineer. GitHub Issues are the task record and only the Tech Lead merges, after the gates pass at the reviewed head.
 
 The workflow documents in `templates/` are runtime-independent. A Pi adapter is included; T3 Code is supported as an optional asynchronous delegation mode. One installer command sets a project up and verifies it.
 
@@ -8,16 +8,20 @@ The workflow documents in `templates/` are runtime-independent. A Pi adapter is 
 
 Most multi-agent setups break down on coordination, not capability: two agents edit the same tree, a change is "verified" by the agent that wrote it, a fix round silently expands scope, or a merge happens without evidence. This workflow is built around the constraints that prevent that:
 
-- **One Issue, one branch, one PR per task**, with Coder slots that stay occupied until the user merges.
+- **One Issue, one branch, one PR per task**, with Coder slots that stay occupied until the Tech Lead merges.
 - **Two independent verdicts** — functional verification (Tester) and code review (Reviewer) — on the same head before anything is reported merge-ready.
-- **The user merges.** No agent merges, enables auto-merge, or releases a slot on its own.
+- **Only the Tech Lead merges.** It merges only after verifying the gates at the reviewed head; other roles never merge or enable auto-merge, and a slot is released only after a verified merge and housekeeping.
 - **Missing evidence means not merge-ready.** Checks, verdicts and previews are never inferred.
 
 ## Architecture
 
 ```text
                     ┌────────────────┐
-        user ──────▶│  Orchestrator  │  scope, Issues, dispatch, status
+        user ──────▶│   Tech Lead    │  project GO, task GO, merge decision
+                    └───────┬────────┘
+                            │ briefs and decisions
+                    ┌───────▼────────┐
+                    │  Orchestrator  │  scope, Issues, dispatch, status
                     └───────┬────────┘
              ┌──────────────┼──────────────┐
              ▼              ▼              ▼
@@ -36,10 +40,10 @@ Most multi-agent setups break down on coordination, not capability: two agents e
       └─────┬──────┘             └─────┬──────┘
             └─────────────┬────────────┘
                           ▼
-        user decides: MERGE-READY only with both verdicts at that head
+        Tech Lead merges only at MERGE-READY with both verdicts at that head
 ```
 
-Each Coder owns a dedicated worktree, a resident branch and its slot. The Tester has a separate detached verification checkout and never edits code. The Reviewer and Principal Engineer work read-only in the canonical checkout.
+The Tech Lead is a designated session outside the worker roles: it never implements or dispatches, grants task GO inside the user-approved project scope, and performs the guarded merge. Each Coder owns a dedicated worktree, a resident branch and its slot. The Tester has a separate detached verification checkout and never edits code. The Reviewer and Principal Engineer work read-only in the canonical checkout.
 
 ## Prerequisites
 
@@ -76,7 +80,7 @@ Then:
 
 1. **Fill in `AGENTS.md`.** Every `<!-- TODO -->` is a real gap: stack, architecture map, and the verification commands your Coders and Reviewers must run.
 2. **Start Pi in the project root**, never from `$HOME`, so `.pi/agents/` is discovered.
-3. Run a session as the Orchestrator and create the first Issue.
+3. Appoint a Tech Lead session that reads `TECH_LEAD.md`, and run an Orchestrator session that creates and tracks the first Issue.
 
 Full instructions, every option, model/provider configuration and troubleshooting: **[SETUP.md](SETUP.md)**.
 
@@ -84,8 +88,9 @@ Full instructions, every option, model/provider configuration and troubleshootin
 
 ```text
 AGENTS.md                     project technical context (stack, conventions, verification)
+TECH_LEAD.md                  Tech Lead and Maintainer contract (project GO, task GO, guarded merge)
 .agents/WORKFLOW.md           the process: lifecycle, handoffs, evidence, cleanup
-.agents/roles/*.md            five role contracts, independent of any agent runtime
+.agents/roles/*.md            five execution role contracts, independent of any agent runtime
 ```
 
 These documents are portable and versioned. Everything machine-specific — agent definitions, model pins, slot paths, the Orchestrator bootstrap — is generated into git-excluded runtime state:
@@ -104,20 +109,21 @@ These documents are portable and versioned. Everything machine-specific — agen
 
 | Step | Owner | What must be true |
 | --- | --- | --- |
-| 1. Scope | Orchestrator | Issue with context, scope, out-of-scope, acceptance criteria, verification expectations, preview requirement; post-merge housekeeping done first |
-| 2. Assign | Orchestrator | A slot that is clean, unmerged-work-free and has no open PR; task starts from current `origin/main` |
+| 1. Scope | Tech Lead → Orchestrator | User approves the project scope; Tech Lead sends the brief; Issue with context, scope, out-of-scope, acceptance criteria, verification expectations, preview requirement; post-merge housekeeping done first |
+| 2. Assign | Orchestrator | Task GO recorded by the Tech Lead; a slot that is clean, unmerged-work-free and has no open PR; task starts from current `origin/main` |
 | 3. Implement | Coder | Own worktree, own task branch, one PR against `main`, `Closes #<issue>` in the body, evidence reported |
 | 4. Test and review | Tester + selected Reviewer route, independently and in parallel | Both work on the **same head**: the Tester reproduces the checks the Issue's risk tier requires at the exact SHA; the selected Reviewer route judges the diff. Neither replaces the other |
 | 5. Fix | Coder | Same branch, same PR, in the single consolidated fix round; no replacement PR. Every push invalidates both verdicts and both re-verify the new head |
-| 6. Decide | Orchestrator → user | Exactly one conclusion with evidence: **MERGE-READY** (both verdicts approve the same current head, all required checks pass) or **NOT MERGE-READY** |
-| 7. Close | user, then Orchestrator | Only a verified user merge releases a slot and retires its preview deployments/artifacts |
+| 6. Decide | Orchestrator → Tech Lead | Exactly one conclusion with evidence: **MERGE-READY** (both verdicts approve the same current head, all required checks pass) or **NOT MERGE-READY** |
+| 7. Close | Tech Lead, then Orchestrator | Only a verified Tech Lead merge releases a slot and retires its preview deployments/artifacts |
 
 ### Non-negotiables
 
-- **The user is the only merger.** No agent merges or enables auto-merge.
+- **Only the Tech Lead merges.** It merges only after verifying the approvals, PR, base, current head, acceptance evidence, both independent verdicts, required checks and any required preview at the reviewed head, bound to that SHA with an expected-head guard. No other agent merges or enables auto-merge.
+- **Installation grants no authority.** The user grants project GO once per scope revision; the Tech Lead grants task GO inside that scope; no agent infers permission from an Issue, comment, tool access or installation.
 - **The Orchestrator never implements.** The Tester never fixes, the Reviewer never fixes, and neither substitutes for the other. The Principal Engineer is never invoked without an explicit user request.
 - **One Issue, one branch, one PR.** Fix rounds stay on that PR.
-- **A slot keeps its task until the user merges it.** Review, hold, waiting or cancellation does not free a slot.
+- **A slot keeps its task until the Tech Lead merges it.** Review, hold, waiting or cancellation does not free a slot.
 - **Stop conditions are reported, not cleaned.** Dirty worktrees, unmerged branches, unclear ownership, stale preview evidence, unavailable pinned models: report and stop.
 - **Missing evidence means NOT MERGE-READY.** No check, test verdict, review or preview may be inferred, borrowed from another head or skipped to unblock a merge.
 - **Hosted preview links are required when the project declares them.** Every browser-visible PR carries a current, isolated `Preview:` link in its description; a local run cannot replace a required hosted link, and a missing, stale or wrong-head link is NOT MERGE-READY.
@@ -193,7 +199,7 @@ Tested on macOS with Pi `1.5.0` and the `pi-subagents` package: clean installs w
 ## Limitations
 
 - `cwd:` is a launch default, not an access control. A Coder can `cd` elsewhere; the brief and the reported worktree are the guard rails.
-- All Coders share the user's Git and `gh` credentials. "Never merge", "never touch another slot" and "never push to the base branch" remain contractual.
+- All sessions share the user's Git and `gh` credentials. "Only the Tech Lead merges", "never touch another slot" and "never push to the base branch" remain contractual.
 - GitHub rulesets (required checks, extra approvals, auto-merge) are repository settings; the workflow assumes they are configured or consciously absent.
 - The `t3` mode depends on T3 Code's provider-instance schema and is runtime-version-dependent.
 - Nothing prevents a human from doing the wrong thing either. The workflow defines what a compliant agent reports and gives the user the evidence to refuse.
@@ -203,6 +209,7 @@ Tested on macOS with Pi `1.5.0` and the `pi-subagents` package: clean installs w
 ```text
 README.md                  this file
 SETUP.md                   install, parameters, verification, troubleshooting
+TECH_LEAD.md               Tech Lead and Maintainer contract
 LICENSE                    MIT
 setup.sh                   entry point: ./setup.sh [--runtime pi] [options]
 templates/                 the portable, versioned half
